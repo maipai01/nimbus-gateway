@@ -13,6 +13,7 @@ import time
 import paho.mqtt.client as mqtt
 
 from . import config as config_mod
+from . import discovery
 from .ble import BleNodes
 from .camera import Camera
 from .cover import CoverController
@@ -45,6 +46,8 @@ class Gateway:
         self.wet_since: float | None = None
         self.offline_closed = False
         self.commands: "queue.Queue[dict]" = queue.Queue()
+        self._discovering = False
+        self._last_discovery = 0.0
 
         self.hw = Hardware(cfg)
         self.mpu = MPU6050(cfg, mock=self.hw.mock)
@@ -192,6 +195,37 @@ class Gateway:
             self.cover.safe_close(None, "offline_fallback")
             self.offline_closed = True
 
+    def maybe_rediscover(self):
+        """Broker unreachable for a while -> look for the Nimbus server on the current network."""
+        d = self.cfg["discovery"]
+        if (not d["enabled"] or self.connected or self._discovering
+                or time.time() - self.disconnected_since < d["after_sec"]
+                or time.time() - self._last_discovery < d["after_sec"]):
+            return
+        self._discovering = True
+        self._last_discovery = time.time()
+
+        def work():
+            try:
+                m = self.cfg["mqtt"]
+                host = discovery.find_server([m["host"], *d.get("candidates", [])], m["port"], 8000)
+                if host and host != m["host"]:
+                    log.info("found Nimbus server at %s (was %s) -> switching", host, m["host"])
+                    m["host"] = host
+                    self.cfg["backend"]["url"] = f"http://{host}:8000"
+                    config_mod.save_cover_calibration(self.cfg, **{"mqtt.host": host,
+                                                                   "backend.url": f"http://{host}:8000"})
+                    self.client.disconnect()
+                    self.client.connect_async(host, m["port"], keepalive=20)
+                elif not host:
+                    log.warning("no Nimbus server found on this network yet")
+            except Exception:
+                log.exception("discovery failed")
+            finally:
+                self._discovering = False
+
+        threading.Thread(target=work, daemon=True, name="discovery").start()
+
     def run(self):
         m = self.cfg["mqtt"]
         log.info("Nimbus gateway %s v%s (mock=%s) -> mqtt %s:%s, backend %s", self.gw, VERSION, self.hw.mock,
@@ -212,6 +246,7 @@ class Gateway:
                 if self.connected:
                     self.pub(self.t("sensors"), data)
                 self.offline_fallback(data["metrics"].get("rain") == 1)
+                self.maybe_rediscover()
             except Exception:
                 log.exception("sensor loop error")
             time.sleep(max(0.2, interval - (time.time() - t0)))

@@ -11,6 +11,8 @@ DEFAULTS = {
     "mock": False,
     "mqtt": {"host": "192.168.137.1", "port": 1883, "username": "nimbus", "password": ""},
     "backend": {"url": "http://192.168.137.1:8000", "api_key": ""},
+    # if the broker is unreachable for after_sec, scan the local network for the Nimbus server
+    "discovery": {"enabled": True, "after_sec": 30, "candidates": ["192.168.137.1"]},
     "sensors": {"interval_sec": 3, "rain_pin": 27, "rain_active_low": True,
                 "reed_pin": 24, "reed_closed_low": False},
     "button": {"pin": 22, "active": "high", "hold_sec": 3},

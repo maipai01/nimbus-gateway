@@ -15,7 +15,7 @@ class Camera:
         self.enabled = c["enabled"]
         self.size = (c["width"], c["height"])
         self.interval = c["upload_interval_sec"]
-        self.backend = cfg["backend"]["url"].rstrip("/")
+        self._backend_cfg = cfg["backend"]  # read on every upload: discovery may change the URL
         self.api_key = cfg["backend"]["api_key"]
         self.gateway_id = cfg["gateway_id"]
         self.mock = cfg["mock"]
@@ -39,6 +39,10 @@ class Camera:
         except Exception as e:
             log.error("camera init failed: %s", e)
             self.enabled = False
+
+    @property
+    def backend(self) -> str:
+        return self._backend_cfg["url"].rstrip("/")
 
     def capture_jpeg(self) -> bytes:
         with self._lock:
