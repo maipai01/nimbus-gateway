@@ -5,3 +5,4 @@ __pycache__/
 .venv/
 hwcheck.jpg
 mock_rain
+.lgd-*

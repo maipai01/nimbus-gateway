@@ -15,10 +15,11 @@ sensors:
   rain_pin: 27            # MH-RD DO
   rain_active_low: true
   reed_pin: 24            # KY-021 S
+  reed_closed_low: false  # our module outputs HIGH when the magnet is near (true = LOW when near)
 
 button:
   pin: 22
-  active: low             # "high" if your button module outputs HIGH when pressed
+  active: high            # our module outputs HIGH when pressed ("low" for a bare switch to GND)
   hold_sec: 3             # short press = laundry_start, hold = laundry_stop
 
 mpu6050:

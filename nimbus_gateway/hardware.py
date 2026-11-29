@@ -73,9 +73,11 @@ class Hardware:
     def _init_real(self, cfg):
         from gpiozero import LED, Button, Buzzer, DigitalInputDevice, Servo
         s, b = cfg["sensors"], cfg["button"]
-        # Raindrop DO and KY-021 both pull to GND when active -> enable internal pull-up
-        self.rain = DigitalInputDevice(s["rain_pin"], pull_up=True)          # is_active = LOW = wet
-        self.reed = DigitalInputDevice(s["reed_pin"], pull_up=True)          # is_active = LOW = magnet near
+        # Raindrop DO pulls to GND when wet -> internal pull-up, is_active = LOW = wet
+        self.rain = DigitalInputDevice(s["rain_pin"], pull_up=True)
+        # Reed modules differ: some pull S LOW when the magnet is near, others drive it HIGH.
+        # is_active always means "roof closed (magnet near)".
+        self.reed = DigitalInputDevice(s["reed_pin"], pull_up=bool(s["reed_closed_low"]))
         if b["active"] == "high":
             self.button = Button(b["pin"], pull_up=False, hold_time=b["hold_sec"], bounce_time=0.05)
         else:
