@@ -35,6 +35,8 @@ def normalize(raw: dict) -> dict:
         m["dht22_temperature"] = round(v, 2)
     if (v := num("humDHT")) is not None:
         m["dht22_humidity"] = round(v, 2)
+    if (v := num("light")) is not None:  # optional KY-018, relative 0-100 %
+        m["light_pct"] = round(v, 1)
     return m
 
 
