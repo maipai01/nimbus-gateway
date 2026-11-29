@@ -1,0 +1,16 @@
+[Unit]
+Description=Nimbus Pro Gateway
+After=network-online.target bluetooth.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=admin
+WorkingDirectory=/home/admin/nimbus-gateway
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -m nimbus_gateway
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,69 @@
+# Copy to config.yaml (git-ignored). Secrets go in .env, not here.
+gateway_id: ""            # empty = MAC address of eth0
+mock: false               # true = run without GPIO/camera (for testing on a laptop)
+
+mqtt:
+  host: 192.168.137.1     # PC running docker compose (Windows Internet Connection Sharing address)
+  port: 1883
+  username: nimbus        # password comes from MQTT_PASSWORD in .env
+
+backend:
+  url: http://192.168.137.1:8000   # api key comes from DEVICE_API_KEY in .env
+
+sensors:
+  interval_sec: 3
+  rain_pin: 27            # MH-RD DO
+  rain_active_low: true
+  reed_pin: 24            # KY-021 S
+
+button:
+  pin: 22
+  active: low             # "high" if your button module outputs HIGH when pressed
+  hold_sec: 3             # short press = laundry_start, hold = laundry_stop
+
+mpu6050:
+  enabled: true
+  bus: 1
+  address: 0x68
+  axis: pitch             # or roll, depending on how it is mounted on the roof
+  sample_hz: 50
+  gust_baseline_rms: 0.02 # set by: python3 -m nimbus_gateway.tools.calibrate gust
+
+cover:
+  open_deg: 80.0          # set by: calibrate open
+  closed_deg: 0.0         # set by: calibrate closed
+  verify_tolerance_deg: 10.0
+  stall_window_sec: 0.5
+  stall_min_change_deg: 1.0
+  warn_sec: 3.0
+  offline_close_after_sec: 60
+
+servo:
+  enabled: false          # set true once the servo is wired
+  pin: 18
+  open_value: 1.0         # -1.0 .. 1.0
+  closed_value: -1.0
+  min_pulse_ms: 0.5
+  max_pulse_ms: 2.5
+  move_sec: 2.0
+  steps: 20
+
+led:
+  red_pin: 5
+  green_pin: null         # set 6 / 13 if you use a KY-016 RGB LED
+  blue_pin: null
+
+buzzer:
+  pin: null               # 23 for KY-012
+
+camera:
+  enabled: true
+  width: 1280
+  height: 720
+  upload_interval_sec: 90
+
+ble:
+  enabled: true
+  service_uuid: 4fafc201-1fb5-459e-8fcc-c5c9c331914b
+  sensor_char_uuid: beb5483e-36e1-4688-b7f5-ea07361b26a8
+  scan_interval_sec: 10
