@@ -27,7 +27,8 @@ DEFAULTS = {
     "buzzer": {"pin": None},
     "camera": {"enabled": True, "width": 1280, "height": 720, "upload_interval_sec": 90},
     "ble": {"enabled": True, "service_uuid": "4fafc201-1fb5-459e-8fcc-c5c9c331914b",
-            "sensor_char_uuid": "beb5483e-36e1-4688-b7f5-ea07361b26a8", "scan_interval_sec": 10},
+            "sensor_char_uuid": "beb5483e-36e1-4688-b7f5-ea07361b26a8", "scan_interval_sec": 10,
+            "connect_timeout_sec": 45, "mode": "advertising"},
 }
 
 

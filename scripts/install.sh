@@ -10,6 +10,11 @@ sudo apt-get install -y -q python3-gpiozero python3-lgpio python3-picamera2 pyth
 # I2C on (MPU6050)
 sudo raspi-config nonint do_i2c 0 || true
 
+# BLE: BlueZ's default 420 ms supervision timeout drops the ESP32-S3 link right after it is made
+# (HCI status 0x3e). 4 s (units of 10 ms) lets it settle.
+sudo sed -i 's/^#\?ConnectionSupervisionTimeout=.*/ConnectionSupervisionTimeout=400/' /etc/bluetooth/main.conf
+sudo systemctl restart bluetooth
+
 [ -f config.yaml ] || cp config.example.yaml config.yaml
 [ -f .env ] || { printf 'MQTT_PASSWORD=\nDEVICE_API_KEY=\n' > .env; chmod 600 .env; echo "fill in .env"; }
 
