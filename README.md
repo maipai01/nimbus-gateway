@@ -7,7 +7,7 @@ Raspberry Pi 5 gateway for **Nimbus Pro** (Debian 13 / Raspberry Pi OS trixie, P
 | MH-RD raindrop module | GPIO 27 (digital) | `hardware.py` |
 | KY-021 reed switch (rack fully folded) | GPIO 24 | `hardware.py` |
 | MPU6050 on a wind vane (wind tilt + gust index) | **I2C** 0x68, GPIO 2/3 | `mpu6050.py` (smbus2, raw registers) |
-| Button (laundry start / hold = stop) | GPIO 22 | `main.py` |
+| Button (press = fold / unfold the rack, hold 3 s = laundry stop) | GPIO 22 | `main.py` |
 | Red LED (status) / buzzer (optional) | GPIO 5 / 23 | `hardware.py` |
 | Servo (folds / unfolds the drying rack) | GPIO 18 | `cover.py` (Safe-Close state machine) |
 | Camera Module 3 | CSI, picamera2 | `camera.py` (HTTP upload every 90 s / on demand) |

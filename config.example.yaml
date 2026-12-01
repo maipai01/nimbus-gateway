@@ -15,12 +15,12 @@ sensors:
   rain_pin: 27            # MH-RD DO
   rain_active_low: true
   reed_pin: 24            # KY-021 S
-  reed_closed_low: false  # our module outputs HIGH when the magnet is near (true = LOW when near)
+  reed_closed_low: true   # KY-021: S has a pull-up on the module, the magnet pulls it LOW (false = HIGH when near)
 
 button:
   pin: 22
   active: high            # our module outputs HIGH when pressed ("low" for a bare switch to GND)
-  hold_sec: 3             # short press = laundry_start, hold = laundry_stop
+  hold_sec: 3             # short press = fold/unfold the rack (unfold also starts the drying timer), hold = laundry_stop
 
 mpu6050:
   enabled: true
@@ -48,12 +48,12 @@ servo:
   # MG996R/MG995 stall at ~2.5 A: power them from a separate 5-6 V supply (GND shared with the Pi),
   # never from the Pi's 5 V pin. SG90 is fine on the Pi's 5 V.
   pin: 18
-  open_value: 1.0         # -1.0 .. 1.0
-  closed_value: -1.0
+  open_value: 0.0         # -1.0 .. 1.0 (pulse 0.5-2.5 ms = ~180 deg, so 1.0 apart = 90 deg)
+  closed_value: 1.0       # arm along the wall, magnet over the reed
   min_pulse_ms: 0.5
   max_pulse_ms: 2.5
-  move_sec: 6.0           # slow, gentle fold/unfold (measured: does not lower the peak current dip much,
-  steps: 60               # but avoids jerking the rack); the servo is detached after each move -> ~0 A idle
+  move_sec: 3.0           # slow, gentle fold/unfold (measured: does not lower the peak current dip much,
+  steps: 30               # but avoids jerking the rack); the servo is detached after each move -> ~0 A idle
 
 led:
   red_pin: 5

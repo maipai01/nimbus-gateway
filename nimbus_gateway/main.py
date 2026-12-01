@@ -146,11 +146,20 @@ class Gateway:
             beep(self.hw, 0.8, "long")
             self.led.refresh()
 
+        def toggle_rack():
+            # short press = fold / unfold the rack by hand. Unfolding also starts the drying timer.
+            folded = self.cover.commanded == "closed" or self.hw.reed_closed()
+            if folded:
+                self.event("laundry_start", {"by": "button"})
+                self.cover.open({"cmd_id": None, "reason": "button"})
+            else:
+                self.cover.safe_close({"cmd_id": None, "reason": "button"}, "button")
+
         def released():
             if not held["v"]:
-                self.event("laundry_start", {"by": "button"})
-                beep(self.hw, 0.4, "warn")
-                self.led.refresh()
+                if self.cover.moving:
+                    return
+                threading.Thread(target=toggle_rack, daemon=True).start()
 
         b.when_pressed = pressed
         b.when_held = on_held
