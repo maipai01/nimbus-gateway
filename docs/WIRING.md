@@ -24,17 +24,23 @@ then power every module from the rails.
 | | `S` / OUT | **GPIO 22** / pin 15 |
 | **Red LED** | long leg (+) → **220–330 Ω resistor** → | **GPIO 5** / pin 29 |
 | | short leg (−) | GND (rail) |
-| **Servo** (later) | signal (orange/yellow) | **GPIO 18** / pin 12 |
+| **Servo** (folds the drying rack) | signal (orange/yellow) | **GPIO 18** / pin 12 |
 | | + (red) | **external 5 V** supply (not the Pi 3.3 V) |
 | | − (brown/black) | external supply GND **and** Pi GND (common ground) |
 
 Notes
 - Raindrop: turn the blue potentiometer so the DO LED switches when a few drops land on the plate.
   Dry = HIGH, wet = LOW (the gateway handles the inversion).
-- Reed: magnet near the reed = closed. Mount the reed on the frame and the magnet on the roof
-  so they meet when the roof is fully closed.
-- MPU6050: mount it flat on the moving roof panel. Calibrate once (see README) so the
-  gateway knows the open/closed angles.
+- Servo + rack (`cover.type: rack`): the rack arm (a wooden stick) is fixed to the servo horn.
+  Servo value +1.0 = rack unfolded (out in the sun), −1.0 = folded in (under shelter). Swap
+  `open_value`/`closed_value` in config.yaml if your servo turns the other way.
+- Reed: magnet near the reed = folded. Glue the magnet near the tip of the rack arm and mount the
+  reed on the fixed frame where the tip stops when fully folded (gap ≤ ~1 cm). Folding only counts
+  as done when the reed sees the magnet; otherwise the gateway reports `cover_jammed`.
+- MPU6050 (`mpu6050.mount: wind_vane`): measures wind only, not the rack. Glue it to a light plate
+  (cardboard / plastic, ~8×10 cm) that hangs from a hinge or a loose wire so the wind can swing it.
+  Keep it away from the servo so the rack's motion doesn't shake it. Run `calibrate vane` once it
+  hangs still (see README).
 - If the button is a bare 4-leg switch instead of a module: one leg to GPIO 22, the diagonal leg to GND
   (internal pull-up is enabled).
 

@@ -26,11 +26,15 @@ mpu6050:
   enabled: true
   bus: 1
   address: 0x68
-  axis: pitch             # or roll, depending on how it is mounted on the roof
+  axis: pitch             # roof mount only
   sample_hz: 50
-  gust_baseline_rms: 0.02 # set by: python3 -m nimbus_gateway.tools.calibrate gust
+  gust_baseline_rms: 0.02 # roof mount only, set by: python3 -m nimbus_gateway.tools.calibrate gust
+  mount: wind_vane        # wind_vane (hanging on a hinged plate in the wind) | roof (on a moving panel)
+  # wind_vane, set by: calibrate vane  -> rest_vector: [x, y, z], vane_baseline_deg: 1.0
 
-cover:
+cover:                    # MQTT actuator name stays "cover" (see docs/CONTRACT.md)
+  type: rack              # rack (servo folds the drying rack in/out, reed confirms) | roof (tilting panel)
+  verify_wait_sec: 2.0    # rack: time for the magnet to reach the reed after folding
   open_deg: 80.0          # set by: calibrate open
   closed_deg: 0.0         # set by: calibrate closed
   verify_tolerance_deg: 10.0
@@ -41,13 +45,15 @@ cover:
 
 servo:
   enabled: false          # set true once the servo is wired
+  # MG996R/MG995 stall at ~2.5 A: power them from a separate 5-6 V supply (GND shared with the Pi),
+  # never from the Pi's 5 V pin. SG90 is fine on the Pi's 5 V.
   pin: 18
   open_value: 1.0         # -1.0 .. 1.0
   closed_value: -1.0
   min_pulse_ms: 0.5
   max_pulse_ms: 2.5
-  move_sec: 2.0
-  steps: 20
+  move_sec: 6.0           # slow, gentle fold/unfold (measured: does not lower the peak current dip much,
+  steps: 60               # but avoids jerking the rack); the servo is detached after each move -> ~0 A idle
 
 led:
   red_pin: 5

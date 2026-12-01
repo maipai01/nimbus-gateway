@@ -120,7 +120,8 @@ class Hardware:
 class LedIndicator:
     """Renders a status level with whatever LEDs exist.
     RGB: safe=green, warn=yellow, danger=red blinking, manual=blue.
-    Single red LED: safe=off, warn=slow blink, danger=fast blink, manual=short blip."""
+    Single red LED: safe=off, warn=slow blink, danger=fast blink, manual=off (the dashboard shows the
+    mode; a blip every 2 s read as "something is wrong")."""
 
     def __init__(self, hw: Hardware):
         self.hw = hw
@@ -153,8 +154,6 @@ class LedIndicator:
         elif level == "manual":
             if hw.blue:
                 hw.blue.on()
-            elif hw.red:
-                hw.red.blink(on_time=0.05, off_time=2.0)
         log.info("LED -> %s", level)
 
     def refresh(self):

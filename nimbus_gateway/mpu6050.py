@@ -36,6 +36,14 @@ class MPU6050:
         self._win = deque(maxlen=int(self.hz * 2))
         self._lock = threading.Lock()
         self.mock_target = 80.0  # used in mock mode to follow the servo
+        # mount "roof": sensor rides on the moving panel (angle = panel angle, gust = vibration RMS)
+        # mount "wind_vane": sensor hangs on a hinged plate in the wind; angle from the calm rest
+        # vector = wind push, gust = std of that angle over 3 s / vane_baseline_deg (1.0 = calm)
+        self.wind_vane = c.get("mount", "roof") == "wind_vane"
+        self.rest = tuple(c.get("rest_vector") or (0.0, 0.0, 1.0))
+        self.vane_baseline = max(0.05, float(c.get("vane_baseline_deg", 1.0)))
+        self.tilt_deg: float | None = None
+        self._tilt_win = deque(maxlen=int(self.hz * 3))
         if not self.enabled:
             return
         if mock:
@@ -87,6 +95,8 @@ class MPU6050:
                     if not self.mock:
                         self.angle = ang if self.angle is None else 0.8 * self.angle + 0.2 * ang
                     self._win.append(mag - self._hp)
+                    if self.wind_vane:
+                        self._vane_update(ax, ay, az)
                     if len(self._win) >= self.hz:
                         self.raw_rms = math.sqrt(sum(x * x for x in self._win) / len(self._win))
                 self.ok = True
@@ -102,9 +112,30 @@ class MPU6050:
 
     def gust_index(self) -> float | None:
         with self._lock:
+            if self.wind_vane:
+                if len(self._tilt_win) < self.hz:
+                    return None
+                m = sum(self._tilt_win) / len(self._tilt_win)
+                sd = math.sqrt(sum((x - m) ** 2 for x in self._tilt_win) / len(self._tilt_win))
+                return round(sd / self.vane_baseline, 2)
             return None if self.raw_rms is None else round(self.raw_rms / self.baseline, 2)
+
+    def wind_tilt(self) -> float | None:
+        """Wind-vane mode: how far the hanging vane is pushed from its calm rest position (deg)."""
+        return None if self.tilt_deg is None else round(self.tilt_deg, 1)
+
+    def _vane_update(self, ax, ay, az):
+        r = self.rest
+        n = math.sqrt(ax * ax + ay * ay + az * az) * math.sqrt(sum(v * v for v in r))
+        if n == 0:
+            return
+        cos = max(-1.0, min(1.0, (ax * r[0] + ay * r[1] + az * r[2]) / n))
+        d = math.degrees(math.acos(cos))
+        self.tilt_deg = d if self.tilt_deg is None else 0.7 * self.tilt_deg + 0.3 * d
+        self._tilt_win.append(self.tilt_deg)
 
     def reset_gust(self):
         with self._lock:
             self._win.clear()
             self.raw_rms = None
+            self._tilt_win.clear()

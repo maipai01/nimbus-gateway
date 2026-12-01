@@ -116,7 +116,14 @@ class Gateway:
             metrics["rain"] = 1 if wet else 0
         if reed is not None:
             metrics["cover_closed"] = 1 if reed else 0
-        if self.mpu.ok and self.mpu.angle is not None:
+        if self.mpu.ok and self.mpu.wind_vane:
+            # vane hangs on its own in the wind: always meaningful (servo vibration aside)
+            tilt, g = self.mpu.wind_tilt(), self.mpu.gust_index()
+            if tilt is not None:
+                metrics["wind_tilt_deg"] = tilt
+            if g is not None and state != "moving":
+                metrics["gust_index"] = g
+        elif self.mpu.ok and self.mpu.angle is not None:
             metrics["cover_angle_deg"] = round(self.mpu.angle, 1)
             if state == "open":
                 g = self.mpu.gust_index()

@@ -23,6 +23,11 @@ class CoverController:
         self.sv = cfg["servo"]
         self.hw, self.mpu, self.led = hw, mpu, led
         self.emit_event, self.emit_ack = emit_event, emit_ack
+        # type "roof": tilting panel, MPU6050 rides on it (angle + stall detection)
+        # type "rack": servo folds a drying rack in ("closed") / out ("open"); the reed switch is hit
+        #              by a magnet when fully folded. The MPU6050 is not on the moving part.
+        self.rack = self.c.get("type", "roof") == "rack"
+        self.use_angle = not self.rack and not mpu.wind_vane
         self.moving = False
         self.commanded = "open"
         self._value = self.sv["open_value"]
@@ -35,6 +40,10 @@ class CoverController:
         reed = self.hw.reed_closed()
         if reed:
             return "closed"
+        if not self.use_angle:
+            if reed is False and self.commanded == "closed":
+                return "unknown"  # told to fold but the magnet is not on the reed: jammed / half way
+            return self.commanded
         ang = self.mpu.angle if self.mpu.ok else None
         if ang is not None:
             if abs(ang - self.c["closed_deg"]) <= self.c["verify_tolerance_deg"]:
@@ -59,7 +68,9 @@ class CoverController:
 
     def _move(self, target_value: float, target_deg: float, watch_stall: bool) -> str:
         """Returns 'done' or 'blocked'."""
-        steps = max(1, int(self.sv["steps"]))
+        # update once per servo frame (20 ms): many tiny moves read as one smooth motion, while
+        # 100 ms steps make the servo visibly stutter. "steps" is only a lower bound now.
+        steps = max(1, int(self.sv["steps"]), int(self.sv["move_sec"] / 0.02))
         start = self._value
         dt = self.sv["move_sec"] / steps
         history: list[tuple[float, float]] = []
@@ -67,7 +78,7 @@ class CoverController:
             self._set_servo(start + (target_value - start) * i / steps)
             t_end = time.time() + dt
             while time.time() < t_end:
-                if watch_stall and self.mpu.ok and self.mpu.angle is not None:
+                if watch_stall and self.use_angle and self.mpu.ok and self.mpu.angle is not None:
                     now = time.time()
                     history.append((now, self.mpu.angle))
                     history = [h for h in history if now - h[0] <= self.c["stall_window_sec"]]
@@ -77,7 +88,7 @@ class CoverController:
                         change = abs(history[-1][1] - history[0][1])
                         if change < self.c["stall_min_change_deg"]:
                             return "blocked"
-                time.sleep(0.05)
+                time.sleep(max(0.0, min(0.05, t_end - time.time())))
         # let the panel settle
         time.sleep(0.5)
         return "done"
@@ -96,16 +107,21 @@ class CoverController:
                 if self.hw.servo is not None and hasattr(self.hw.servo, "detach"):
                     self.hw.servo.detach()  # stop jitter
             self.commanded = "open"
-            self.mpu.reset_gust()
-            return self._ack(cmd, "open", True, {"final_angle": self.mpu.angle, "state": self.state()})
+            if self.use_angle:
+                self.mpu.reset_gust()  # vibration from the move would read as a gust
+            return self._ack(cmd, "open", True, {"final_angle": self.mpu.angle if self.use_angle else None,
+                                                 "state": self.state()})
 
     def safe_close(self, cmd: dict | None = None, reason: str = "") -> dict:
         with self._lock:
             log.info("safe_close (%s)", reason or (cmd or {}).get("reason"))
             # 1) WARN
+            # flash for the warning only, then go back to the level the backend asked for
+            # (otherwise the LED kept fast-blinking "danger" long after a manual fold)
+            prev = self.led.level
             self.led.set("danger")
             beep(self.hw, self.c["warn_sec"], "warn")
-            self.led.refresh()
+            self.led.set(prev or "safe")
             if self.hw.servo is None:
                 self.commanded = "closed"
                 return self._ack(cmd, "safe_close", False, {"error": "servo_disabled", "state": self.state()})
@@ -128,7 +144,12 @@ class CoverController:
                     self.hw.servo.detach()
             # 3) VERIFY
             reed = self.hw.reed_closed()
-            ang = self.mpu.angle if self.mpu.ok else None
+            if not self.use_angle and reed is False:  # give the rack a moment to swing onto the reed
+                t_end = time.time() + float(self.c.get("verify_wait_sec", 2.0))
+                while reed is False and time.time() < t_end:
+                    time.sleep(0.1)
+                    reed = self.hw.reed_closed()
+            ang = self.mpu.angle if (self.use_angle and self.mpu.ok) else None
             angle_ok = ang is None or abs(ang - self.c["closed_deg"]) <= self.c["verify_tolerance_deg"]
             reed_ok = reed is None or reed
             self.commanded = "closed"
