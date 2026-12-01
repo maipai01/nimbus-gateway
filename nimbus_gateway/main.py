@@ -44,6 +44,7 @@ class Gateway:
         self.connected = False
         self.disconnected_since = time.time()
         self.wet_since: float | None = None
+        self._was_wet: bool | None = None
         self.offline_closed = False
         self.commands: "queue.Queue[dict]" = queue.Queue()
         self._discovering = False
@@ -114,6 +115,11 @@ class Gateway:
         metrics = {}
         if wet is not None:
             metrics["rain"] = 1 if wet else 0
+            if wet and self._was_wet is False and self.camera is not None:
+                # rain just started: take a sky photo now (not in up to 90 s) so the ML/AI can confirm it
+                log.info("rain detected -> capturing a sky photo")
+                self.camera.request_capture()
+            self._was_wet = wet
         if reed is not None:
             metrics["cover_closed"] = 1 if reed else 0
         if self.mpu.ok and self.mpu.wind_vane:
